@@ -31,6 +31,65 @@ async def seed_demo_project():
     return result
 
 
+@router.post("/import-local")
+async def import_local_folder(payload: dict):
+    """Import a local directory into a new Shipcheck project without needing a ZIP."""
+    raw_path = (payload.get("path") or "").strip()
+    if not raw_path:
+        raise HTTPException(status_code=400, detail="Local folder path is required.")
+
+    src = Path(raw_path).expanduser().resolve()
+    if not src.exists() or not src.is_dir():
+        raise HTTPException(status_code=400, detail=f"Directory not found: {raw_path}")
+
+    project_name = (payload.get("name") or src.name or "Local Project").strip()
+    project_id = str(uuid.uuid4())
+    project_dir = get_project_dir(project_id)
+    project_dir.mkdir(parents=True, exist_ok=True)
+
+    skip_dirs = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".pytest_cache", ".mypy_cache"}
+    copied_files = 0
+    max_files = 2500
+
+    for root, dirs, files in os.walk(src):
+        dirs[:] = [d for d in dirs if d not in skip_dirs]
+        rel_root = Path(root).relative_to(src)
+        dest_root = project_dir / rel_root
+        dest_root.mkdir(parents=True, exist_ok=True)
+        for fname in files:
+            if copied_files >= max_files:
+                break
+            src_file = Path(root) / fname
+            if src_file.is_symlink():
+                continue
+            try:
+                if src_file.stat().st_size > 5 * 1024 * 1024:
+                    continue
+                shutil.copy2(src_file, dest_root / fname)
+                copied_files += 1
+            except OSError:
+                continue
+        if copied_files >= max_files:
+            break
+
+    from backend.services.project_detector import detect_project
+    project_context = detect_project(str(project_dir))
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO projects (id, name, project_context)
+            VALUES (?, ?, ?)
+        """, (project_id, project_name, json.dumps(project_context)))
+
+    return {
+        "id": project_id,
+        "name": project_name,
+        "files_imported": copied_files,
+        "project_context": project_context,
+    }
+
+
 @router.post("", response_model=ProjectResponse)
 async def create_project(project: ProjectCreate):
     """Create a new project (without upload)."""

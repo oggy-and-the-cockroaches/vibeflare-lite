@@ -124,25 +124,28 @@ async def save_settings(payload: SettingsPayload):
 
 @router.post("/test")
 async def test_api_key(payload: SettingsPayload):
-    """Test connection with the user-provided Gemini API key."""
-    key = (payload.api_key or "").strip() or os.environ.get("GEMINI_API_KEY", "")
-    model = (payload.model_name or "gemma-4-31b-it").strip()
+    """Test connection with the user-provided Gemini API key or custom inference endpoint."""
+    key = (payload.api_key or "").strip() or get_stored_setting("gemini_api_key") or os.environ.get("GEMINI_API_KEY", "")
+    model = (payload.model_name or "").strip() or get_stored_setting("gemma_model", "gemma-4-31b-it")
+    endpoint = (payload.endpoint or "").strip() or get_stored_setting("gemma_endpoint") or os.environ.get("GEMMA_ENDPOINT", "")
 
-    if not key or key == "your_gemini_api_key_here":
+    has_key = bool(key and key != "your_gemini_api_key_here")
+    if not has_key and not endpoint:
         return {
             "success": False,
-            "error": "No API key provided. Vibeflare Lite will use deterministic offline fallback."
+            "error": "No API key or custom endpoint provided. Vibeflare Lite will use deterministic offline fallback."
         }
 
-    provider = GemmaProvider(api_key=key, model=model)
+    provider = GemmaProvider(api_key=key if has_key else "", model=model, endpoint=endpoint)
     prompt = "Respond with the word 'READY' and nothing else."
     try:
         response = provider.generate(prompt)
-        if "API Error" in response or "unavailable" in response:
-            return {"success": False, "error": response}
+        if not response or "API Error" in response or "unavailable" in response or "Fallback" in response:
+            return {"success": False, "error": response or "Endpoint did not return a valid response."}
+        target_label = f"{model} via {endpoint}" if endpoint else model
         return {
             "success": True,
-            "message": f"Successfully connected to {model}!",
+            "message": f"Successfully connected to {target_label}!",
             "sample_response": response.strip()
         }
     except Exception as e:

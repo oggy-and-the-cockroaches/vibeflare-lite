@@ -275,6 +275,14 @@ async def record_runtime_event(project_id: str, event: dict):
     return result
 
 
+@router.post("/events/clear")
+async def clear_all_runtime_events():
+    """Clear all runtime events across all projects."""
+    with get_db() as conn:
+        conn.execute("DELETE FROM runtime_events")
+    return {"success": True, "message": "All runtime events cleared"}
+
+
 @router.post("/{project_id}/events/clear")
 async def clear_runtime_events(project_id: str):
     """Clear all runtime events for a project."""

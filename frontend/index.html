@@ -203,6 +203,11 @@
                             <span class="hint">Maximum file size: 100MB</span>
                         </div>
                     </div>
+                    <div class="divider">or scan a local folder directly</div>
+                    <div class="local-import-form">
+                        <input id="local-folder-path" type="text" placeholder="Enter local folder path (e.g. C:\projects\my-app or /home/user/app)" aria-label="Local folder path">
+                        <button class="btn btn-primary" id="import-local-btn">📁 Import & Scan Folder</button>
+                    </div>
                 </div>
             </section>
 
@@ -276,8 +281,12 @@
             <section id="findings-section" class="section">
                 <div class="card">
                     <div class="findings-header">
-                        <h2>Security Findings</h2>
+                        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                            <h2>Security Findings</h2>
+                            <span id="findings-count-badge" class="tech-badge">0 findings</span>
+                        </div>
                         <div class="findings-filters">
+                            <input type="search" id="filter-search" class="filter-search" placeholder="Search findings, files, code...">
                             <select id="filter-category" class="filter-select">
                                 <option value="all">All Categories</option>
                                 <option value="security">Security</option>
@@ -295,6 +304,12 @@
                                 <option value="medium">Medium</option>
                                 <option value="low">Low</option>
                                 <option value="info">Info</option>
+                            </select>
+                            <select id="filter-status" class="filter-select">
+                                <option value="all">All Statuses</option>
+                                <option value="open">Open</option>
+                                <option value="acknowledged">Acknowledged</option>
+                                <option value="fixed">Fixed</option>
                             </select>
                         </div>
                     </div>
@@ -378,7 +393,10 @@
                             </div>
                         </div>
                     </div>
-                    <h3>Recent Security Events</h3>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; margin-bottom: 0.75rem;">
+                        <h3 style="margin: 0;">Recent Security Events</h3>
+                        <button class="btn btn-sm btn-secondary" id="runtime-clear-events-btn">Clear Events</button>
+                    </div>
                     <div class="events-list" id="runtime-events-list">
                         <div class="loading">Loading events...</div>
                     </div>
@@ -501,6 +519,8 @@
         </main>
         </div>
     </div>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
     <script src="app.js"></script>
 </body>

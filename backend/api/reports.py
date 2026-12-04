@@ -86,17 +86,20 @@ async def get_scan_report(scan_id: str):
 
 
 @router.get("/scan/{scan_id}/export")
-async def export_report(scan_id: str, format: str = "json"):
+async def export_report(scan_id: str, format: str = "json", download: bool = False):
     """Export report in various formats."""
     # Get report data
     report = await get_scan_report(scan_id)
+    short_id = scan_id[:8]
 
     if format == "json":
-        return JSONResponse(content=report)
+        headers = {"Content-Disposition": f'attachment; filename="vibeflare-report-{short_id}.json"'} if download else {}
+        return JSONResponse(content=report, headers=headers)
 
     elif format == "html":
         html = _generate_html_report(report)
-        return HTMLResponse(content=html)
+        headers = {"Content-Disposition": f'attachment; filename="vibeflare-report-{short_id}.html"'} if download else {}
+        return HTMLResponse(content=html, headers=headers)
 
     elif format == "pdf":
         # PDF generation requires additional libraries
